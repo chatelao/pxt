@@ -76,3 +76,10 @@ applyTo: "pxtsim/**/*.ts,pxtsimcore/**,cli/simtest.ts,tests/simcore-test/**,sim/
 - Implement proper error handling and recovery
 - Support simulator reset and state inspection
 - Provide clear error messages for debugging
+
+## Workflow
+
+- A plan phase is done when its test is checked in and green, not when the code exists
+- Characterize behavior with tests before moving code, and keep file moves and behavior changes in separate commits
+- Before declaring done, run `npx gulp`, `npx gulp testsimcore`, `npx gulp testsimdriver`, `npx gulp testpxteditor` and `npx gulp lint`
+- Report anything noticed and not fixed, with a proposed time to fix it

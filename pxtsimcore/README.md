@@ -28,6 +28,53 @@ The gulp `pxtsim` task builds core, then the DOM project, and concatenates the t
 `built/pxtsimcore-globals.d.ts`, and a target's DOM-free code compiles against
 `pxtsimcore.d.ts` followed by that file. All of these ship in the pxt-core package.
 
+## The boundary
+
+Core uses only its own declarations, the globals in `pxtsimcore/globals.d.ts` and the
+`localtypings/` files it references. It never uses anything from `pxtsim/`. `globals.d.ts`
+declares by hand what browsers, workers and Node all have, such as the usual timer functions and
+`console`. Globals that only some hosts have, like `requestAnimationFrame`, are typed as possibly
+undefined, so core checks for them before calling.
+
+Core gets time, timers and random numbers from `pxsim.host` and plays sound through
+`pxsim.audiohost`. The serial output timestamp is the one deliberate exception. It stays on
+`Date.now` because the editor's serial view shows wall-clock time.
+
+Each project compiles to one script, so a file that uses another file while the script loads
+must come after it. A `/// <reference path>` pins that order. For example, `libgeneric.ts`
+references `langsupport.ts` because its `RefCollection` class extends `RefObject`.
+
+## Host layers
+
+`pxsim.host`, in `host.ts`, is the interface core uses for everything that differs between a
+browser and Node: an environment for messaging the editor, plus a clock, timers and random numbers.
+Every part has a default that works without a browser, and in the browser `pxtsim/domhost.ts`
+installs an environment that posts to the parent window.
+
+Core calls `host.clock().now()` instead of `Date.now()`, and `host.timers().setTimeout()` instead
+of `setTimeout()`. To replace a part, call its setter, such as `host.setClock()`. The setter takes
+only the members you want to change and fills in the rest from the defaults.
+
+`pxsim.audiohost`, in `sound/audiohost.ts`, does the same for sound. Core plays sound through
+`audiohost.audio()`, and `pxtsim/sound/audiohostdom.ts` registers the Web Audio host. Without it,
+core uses a silent host. The silent host plays nothing but takes the same time as the real one, so
+the music metronome still ticks.
+
+## The virtual host
+
+`pxsim.host.createVirtualHost()`, in `virtualhost.ts`, creates a host whose clock advances only
+when the caller advances it. Timers and frames wait on a queue in virtual time, and random numbers
+come from a seed, so a one-second pause takes no real time and runs with the same seed are
+deterministic.
+
+Call `use()` to install it. `advance(ms)` advances the clock and fires the timers that come due, in
+order. `runUntil(done)` fires queued callbacks one at a time until `done()` is true. Both yield to
+the event loop around each callback, so promises settle as they would in a browser.
+
+The runtime normally yields after about 20 ms of host time. Virtual time does not advance inside a
+busy loop, so the runtime also yields after a fixed number of checks on an unchanged clock. A stuck
+headless run then times out instead of hanging Node.
+
 ## Board state and view
 
 A board is a state and an optional view. The state, `runtime.board`, contains everything a program
@@ -142,3 +189,8 @@ Each run installs a virtual host and the silent audio host, so the `pause` above
 time. The program runs until its top-level code finishes and then for 300 ms more of virtual time
 (`--settle`). The run never waits for the program to go idle, so a `forever` loop still passes.
 `--timeout` is in real time and defaults to 5 seconds.
+
+The test harness designed on top of `simtest` is described in the documents beside this file.
+Start with `headless-harness-overview.md`. `headless-harness.md` is the full design, and its Status
+section says which parts exist. `headless-harness-plan.md` is the order they land in.
+`snapshot-and-restore-proposal.md` is a proposal for saving and restoring a running program.
