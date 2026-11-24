@@ -43,3 +43,25 @@ A target sets `pxsim.initCurrentRuntime` to build the state and the view for eac
 headless, it also sets `pxsim.initHeadlessRuntime`, which builds the state alone. A view that
 shows breadboard parts passes its `builtinVisuals` and the board state to `visuals.BoardHost`,
 which pairs each part's view with its state in `builtinParts` by simulation behavior.
+
+## Target core bundles
+
+A target ships a DOM-free simulator bundle by adding `sim/tsconfig.core.json`. It compiles the
+`sim/core/` folder to `built/simcore.js`, against `pxtsimcore.d.ts` and `pxtsimcore-globals.d.ts`
+and without the `dom` lib. `sim/tsconfig.json` then compiles only the view files, against
+`pxtsim.d.ts` and the core bundle's `.d.ts`, and lists `../built/simcore.js` under `prepend`.
+
+`prepend` is a pxt key, not a TypeScript one, and only `tsconfig.json` may use it. After the
+compile, pxt concatenates the prepended files ahead of the output, and their `.d.ts` files ahead of
+the declarations. So `built/sim.js` is `simcore.js` followed by the view code, and the browser
+loads it as before. `pxt buildtarget` and `pxt rebundle` build the core config first. A sim
+installed as an npm package at `node_modules/pxt-<target>-sim` writes to its own `./built/`, and
+pxt copies the outputs into the target's `built/`.
+
+pxt-common-packages uses the same layout, with each library's DOM-free files in
+`libs/<lib>/sim/core/`. It builds `common-simcore.js` and `common-sim.js`, and `pxt buildtarget`
+copies both into the target's `built/`.
+
+To run the browser simulator, load `pxtsim.js` and the target's `sim.js`. To run without a DOM,
+load `pxtsimcore.js` and `simcore.js`. Never load both pairs, since `pxtsim.js` already contains
+core.
