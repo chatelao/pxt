@@ -2,6 +2,7 @@
 
 The simulator is two TypeScript projects that share the `pxsim` namespace. `pxtsimcore/` is the
 code that runs without a browser, such as the VM, board state, sound and the host layers.
+It also contains the DOM-free core of the simulator driver.
 `pxtsim/` is the code that needs the DOM, such as the embed, SVG views, Web Audio and iframes.
 Consumers still load one composed `built/pxtsim.js`.
 
@@ -14,9 +15,12 @@ contains it. `pxtsimcore/tsconfig.json` compiles without the `dom` lib, so a cor
 
 - `pxtsimcore/runtime.ts` has the VM, the `Runtime` class and the board base classes.
 - `pxtsimcore/host.ts`, `virtualhost.ts` and `sound/audiohost.ts` are the host layers.
+- `pxtsimcore/simcoordinator.ts`, `simframe.ts` and `simtypes.ts` are the DOM-free core of the
+  simulator driver.
 - `pxtsim/embed.ts` receives messages from the editor and starts each run.
 - `pxtsim/domhost.ts` and `sound/audiohostdom.ts` install the browser hosts.
 - `pxtsim/simdriver.ts` is the `SimulatorDriver` that the editor uses to run simulators.
+- `pxtsim/simframedom.ts` creates and manages the simulator iframes.
 - `pxtsim/visuals/` has `BoardHost`, the breadboard, the generic parts and wiring.
 
 The gulp `pxtsim` task builds core, then the DOM project, and concatenates the two into
@@ -43,6 +47,20 @@ A target sets `pxsim.initCurrentRuntime` to build the state and the view for eac
 headless, it also sets `pxsim.initHeadlessRuntime`, which builds the state alone. A view that
 shows breadboard parts passes its `builtinVisuals` and the board state to `visuals.BoardHost`,
 which pairs each part's view with its state in `builtinParts` by simulation behavior.
+
+## Simulator frames
+
+`SimulatorDriver` is what the editor uses to run simulators, and it runs in the editor page. Most
+of its work needs no DOM, so that part lives in core as `SimulatorCoordinator`. The coordinator
+starts and stops runs and decides when to open a second board or a simulator extension frame. It
+also routes messages between frames, runs the debugger protocol and checks message origins.
+
+The coordinator never references an iframe directly. It works through a `SimFrameHost`, which
+creates, hides, removes and posts to frames, and through a `SimEnvironment`, which describes the
+page and delivers its messages. `SimFrameHost` is in `simframe.ts`, and `SimEnvironment` is in
+`simcoordinator.ts`. In the browser, `pxtsim/simframedom.ts` implements `SimFrameHost` with
+iframes. `SimulatorDriver` in `pxtsim/simdriver.ts` is a subclass of the coordinator that can also
+loan a simulator iframe to another part of the page.
 
 ## Target core bundles
 
