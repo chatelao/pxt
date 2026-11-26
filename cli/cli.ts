@@ -3118,7 +3118,7 @@ function renderDocs(builtPackaged: string, localDir: string) {
                         fileData
                     );
                     // patch any /static/... url to /docs/static/...
-                    const patchedMd = md.replace(/\"\/static\//g, `"/docs/static/`);
+                    const patchedMd = (md || fileData).replace(/\"\/static\//g, `"/docs/static/`);
                     nodeutil.writeFileSync(outputFile, patchedMd, { encoding: "utf8" });
 
                     html = pxt.docs.renderMarkdown({
@@ -3537,6 +3537,14 @@ class Host
             setBuildEngine()
             await build.buildHexAsync(build.thisBuild, mainPkg, extInfo, forceBuild)
             const res = build.thisBuild.patchHexInfo(extInfo);
+
+            if (process.env["PXT_SAVE_HEXCACHE"] && res && res.hex && extInfo.sha) {
+                const hexCacheDir = path.resolve(nodeutil.targetDir, "built", "hexcache");
+                nodeutil.mkdirP(hexCacheDir);
+                const hexFile = path.join(hexCacheDir, extInfo.sha + ".hex");
+                nodeutil.writeFileSync(hexFile, res.hex.join(os.EOL));
+                pxt.log(`saved native image to offline hex cache: ${hexFile}`);
+            }
 
             if (extInfo.appVariant && extInfo.appVariant !== prevVariant) {
                 pxt.setAppTargetVariant(prevVariant);
@@ -5293,6 +5301,7 @@ export async function staticpkgAsync(parsed: commandParser.ParsedCommand) {
     const builtPackaged = parsed.flags["output"] as string || "built/packaged";
     const minify = !!parsed.flags["minify"];
     const bump = !!parsed.flags["bump"];
+    const quick = !!parsed.flags["quick"];
     const disableAppCache = !!parsed.flags["no-appcache"];
     const locsSrc = parsed.flags["locs-src"] as string;
     const locs = !!locsSrc || !!parsed.flags["locs"];
@@ -5332,7 +5341,7 @@ export async function staticpkgAsync(parsed: commandParser.ParsedCommand) {
         }
     }
 
-    await internalBuildTargetAsync({ packaged: true });
+    await internalBuildTargetAsync({ packaged: true, quick });
 
     if (ghpages) {
         await ghpPushAsync(builtPackaged, minify)
@@ -7546,6 +7555,9 @@ ${pxt.crowdin.KEY_VARIABLE} - crowdin key
             },
             "no-appcache": {
                 description: "Disables application cache"
+            },
+            quick: {
+                description: "Skip cloud/native compilation of all bundled packages when packaging"
             }
         }
     }, staticpkgAsync);
