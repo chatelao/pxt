@@ -79,6 +79,7 @@
     "dashjs": "^4.4.0",
     "diff-match-patch": "^1.0.5",
     "dompurify": "3.4.17",
+    "esptool-js": "^0.7.1",
     "faye-websocket": "0.11.1",
     "karma": "6.4.4",
     "karma-chai": "0.1.0",

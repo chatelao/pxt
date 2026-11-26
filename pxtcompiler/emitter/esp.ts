@@ -111,6 +111,22 @@ namespace pxt.esp {
                 { from: 0x600FE000, to: 0x60100000, id: "MEM_INTERNAL2" },
             ]
         },
+        {
+            name: "esp32-c6", chipId: 13,
+            memmap: [
+                { from: 0x00000000, to: 0x00010000, id: "PADDING" },
+                { from: 0x42000000, to: 0x43000000, id: "DROM" },
+                { from: 0x40800000, to: 0x40880000, id: "DRAM" },
+                { from: 0x40800000, to: 0x40880000, id: "BYTE_ACCESSIBLE" },
+                { from: 0x4004AC00, to: 0x40050000, id: "DROM_MASK" },
+                { from: 0x40000000, to: 0x4004AC00, id: "IROM_MASK" },
+                { from: 0x42000000, to: 0x43000000, id: "IROM" },
+                { from: 0x40800000, to: 0x40880000, id: "IRAM" },
+                { from: 0x50000000, to: 0x50004000, id: "RTC_IRAM" },
+                { from: 0x50000000, to: 0x50004000, id: "RTC_DRAM" },
+                { from: 0x600FE000, to: 0x60100000, id: "MEM_INTERNAL2" },
+            ]
+        },
     ]
 
     const segHdLen = 8
@@ -125,7 +141,10 @@ namespace pxt.esp {
         const alignMask = align - 1
 
         image = cloneStruct(image)
-        image.segments.sort((a, b) => a.addr - b.addr)
+        image.segments.sort((a, b) => {
+            if (a.isDROM !== b.isDROM) return a.isDROM ? -1 : 1
+            return a.addr - b.addr
+        })
 
         pxt.debug("esp padding:\n" + image.segments.map(segToString).join("\n") + "\n")
 
@@ -272,13 +291,17 @@ namespace pxt.esp {
             const ex = image.segments.filter(seg => seg.addr + seg.data.length == offset)[0]
             if (ex)
                 ex.data = pxt.U.uint8ArrayConcat([ex.data, data])
-            else
+            else {
+                const inDrom = isInSection(offset, "DROM")
+                const inIrom = isInSection(offset, "IROM")
+                const isDROM = inDrom && (!inIrom || (data.length >= 4 && r32(data, 0) === 0xABCD5432))
                 image.segments.push({
                     addr: offset,
-                    isMapped: isInSection(offset, "DROM") || isInSection(offset, "IROM"),
-                    isDROM: isInSection(offset, "DROM"),
+                    isMapped: inDrom || inIrom,
+                    isDROM,
                     data: data
                 })
+            }
         }
 
         return image

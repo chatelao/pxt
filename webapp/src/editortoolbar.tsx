@@ -279,11 +279,11 @@ export class EditorToolbar extends data.Component<ISettingsProps, EditorToolbarS
 
 
         const boards = pxt.appTarget.simulator && !!pxt.appTarget.simulator.dynamicBoardDefinition;
-        const editorSupportsWebUSB = pxt.appTarget?.compile?.webUSB;
+        const editorSupportsWebUSB = pxt.appTarget?.compile?.webUSB || pxt.appTarget?.compile?.webSerial;
         const hardwareVariantSelected = (pxt.appTarget.alwaysMultiVariant || !pxt.appTarget.variants || !!(pxt.getActiveHwVariant()))
-        const webUSBSupported = pxt.usb.isEnabled && editorSupportsWebUSB;
+        const webUSBSupported = (pxt.usb.isEnabled && pxt.appTarget?.compile?.webUSB) || (pxt.serial.isEnabled && pxt.appTarget?.compile?.webSerial);
         const showUsbNotSupportedHint = editorSupportsWebUSB
-            && !pxt.usb.isEnabled
+            && !webUSBSupported
             && hardwareVariantSelected
             && pxt.shell.getControllerMode() !== pxt.shell.ControllerMode.App
             && !pxt.BrowserUtils.isPxtElectron()

@@ -23,6 +23,7 @@
     },
     "files": [
         "compilerunner.ts",
+        "esp32c6-image.ts",
         "../common/testUtils.ts",
         "../common/testHost.ts"
     ]

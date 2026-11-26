@@ -3429,9 +3429,10 @@ export class ProjectView
     }
 
     shouldShowPairingDialogOnDownload(): boolean {
+        const webDeviceSupported = (pxt.appTarget?.compile?.webUSB && pxt.usb.isEnabled)
+            || (pxt.appTarget?.compile?.webSerial && pxt.serial.isEnabled);
         return pxt.appTarget.appTheme.preferWebUSBDownload
-            && pxt.appTarget?.compile?.webUSB
-            && pxt.usb.isEnabled
+            && webDeviceSupported
             && !webusb.userPrefersDownloadFlagSet();
     }
 

@@ -387,6 +387,10 @@ _start_${name}:
                 bin.writeFile(pxtc.BINARY_PXT64, binstring)
                 const patched = hexfile.patchHex(bin, buf, false, !!target.useUF2)[0]
                 bin.writeFile(pxt.outputName(target), ts.pxtc.encodeBase64(patched))
+                if (opts.extinfo?.hexinfo?.bootloaderHex?.length)
+                    bin.writeFile("bootloader.bin", opts.extinfo.hexinfo.bootloaderHex.join(""))
+                if (opts.extinfo?.hexinfo?.partitionTableHex?.length)
+                    bin.writeFile("partition-table.bin", opts.extinfo.hexinfo.partitionTableHex.join(""))
             } else {
                 bin.writeFile(pxt.outputName(target), binstring)
             }

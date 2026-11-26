@@ -829,6 +829,10 @@ declare namespace ts.pxtc {
         noSourceInFlash?: boolean;
         useModulator?: boolean;
         webUSB?: boolean; // use WebUSB when supported
+        webSerial?: boolean; // use Web Serial when supported (e.g. ESP32-C6)
+        espChip?: "esp32" | "esp32s2" | "esp32s3" | "esp32c3" | "esp32c6";
+        espBootloaderOffset?: number; // 0x0 for esp32c3/esp32c6/esp32s3, 0x1000 for esp32/esp32s2
+        espFlashAppOffset?: number; // default 0x10000
         disableHIDBridge?: boolean; // disable hid bridge
         hexMimeType?: string;
         moveHexEof?: boolean;
@@ -1268,6 +1272,8 @@ declare namespace ts.pxtc {
 
     interface HexInfo {
         hex: string[];
+        bootloaderHex?: string[];
+        partitionTableHex?: string[];
     }
 
     // HEX values as strings, e.g. "0xFF97"

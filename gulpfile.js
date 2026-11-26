@@ -504,7 +504,21 @@ const execBrowserify = (entryPoint, outfile) => process.env.PXT_ENV == 'producti
     exec(`node node_modules/browserify/bin/cmd ${entryPoint} -g [ envify --NODE_ENV production ] -o ${outfile}`) :
     exec(`node node_modules/browserify/bin/cmd ${entryPoint} -o ${outfile} --debug`);
 
-const browserifyWebapp = () => execBrowserify("./built/webapp/src/app.js", "./built/web/main.js");
+const buildEsptoolCjs = () => {
+    const tsCompiler = require("typescript");
+    const src = fs.readFileSync("node_modules/esptool-js/bundle.js", "utf8");
+    const out = tsCompiler.transpileModule(src, {
+        compilerOptions: {
+            module: tsCompiler.ModuleKind.CommonJS,
+            target: tsCompiler.ScriptTarget.ES2018,
+            allowJs: true
+        }
+    });
+    fs.writeFileSync("node_modules/esptool-js/bundle.cjs.js", out.outputText, "utf8");
+    return Promise.resolve();
+};
+
+const browserifyWebapp = gulp.series(buildEsptoolCjs, () => execBrowserify("./built/webapp/src/app.js", "./built/web/main.js"));
 
 const browserifyAssetEditor = () => execBrowserify("./built/webapp/src/assetEditor.js", "./built/web/pxtasseteditor.js");
 

@@ -42,6 +42,7 @@ namespace pxt.cpp {
         "pxt::dumpPerfCounters": 1,
         "pxt::deepSleep": 1,
         "pxt::getConfig": 1,
+        "pxt::eqq_bool": 1,
 
         "pxtrt::mkMap": 1,
         "pxtrt::mapSet": 1,
@@ -151,7 +152,7 @@ namespace pxt.cpp {
         const appTarget = getAppTargetVariant(target, variant);
         if (compileSwitches) appTarget.compile.switches = { ...compileSwitches };
         const bundledPackages = appTarget.bundledpkgs || {};
-        const bundledBuildFiles = ["Makefile", "sdkconfig.defaults", "CMakeLists.txt"];
+        const bundledBuildFiles = ["Makefile", "sdkconfig.defaults", "CMakeLists.txt", "partitions.csv", "idf_component.yml"];
         const constsName = "dal.d.ts"
         let sourcePath = "/source/"
         let disabledDeps = ""
@@ -283,7 +284,7 @@ namespace pxt.cpp {
                 version: pkg.version,
                 files: pkg.files.filter(fn => fn == constsName ||
                     /\.(h|cpp|c|S|s|mk)$/.test(fn) ||
-                    ["Makefile", "sdkconfig.defaults", "CMakeLists.txt"].indexOf(fn) >= 0)
+                    ["Makefile", "sdkconfig.defaults", "CMakeLists.txt", "partitions.csv", "idf_component.yml"].indexOf(fn) >= 0)
                     .map(fn => [fn, readFile(pkg, fn)])
             }))
         });
@@ -354,7 +355,9 @@ namespace pxt.cpp {
             }
 
             for (const fn of pkg.files) {
-                if (["Makefile", "sdkconfig.defaults", "CMakeLists.txt"].indexOf(fn) >= 0 || U.endsWith(fn, ".mk")) {
+                if (fn == "idf_component.yml") {
+                    res.generatedFiles[sourcePath + fn] = readFile(pkg, fn)
+                } else if (["Makefile", "sdkconfig.defaults", "CMakeLists.txt", "partitions.csv"].indexOf(fn) >= 0 || U.endsWith(fn, ".mk")) {
                     res.generatedFiles["/" + fn] = readFile(pkg, fn)
                 }
             }

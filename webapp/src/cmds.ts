@@ -4,6 +4,7 @@ import * as electron from "./electron";
 import * as pkg from "./package";
 import * as hidbridge from "./hidbridge";
 import * as webusb from "./webusb";
+import * as espflasher from "./espflasher";
 import * as data from "./data";
 import * as dialogs from "./dialogs";
 import Cloud = pxt.Cloud;
@@ -49,7 +50,7 @@ export function browserDownloadDeployCoreAsync(resp: pxtc.CompileResult): Promis
             out,
             fn,
             {
-                contentType: "application/x-uf2",
+                contentType: pxt.outputName() === ts.pxtc.BINARY_ESP ? "application/octet-stream" : "application/x-uf2",
                 userContextWindow: resp.userContextWindow,
                 onError: e => core.errorNotification(lf("saving file failed...")),
                 maintainObjectURL: true,
@@ -100,7 +101,7 @@ function showUploadInstructionsAsync(
     const userDownload = pxt.BrowserUtils.isBrowserDownloadWithinUserContext();
     const downloadAgain = !pxt.BrowserUtils.isIE() && !pxt.BrowserUtils.isEdge();
     const helpUrl = pxt.appTarget.appTheme.usbDocs;
-    const ext = pxt.appTarget.compile.useUF2 ? ".uf2" : ".hex";
+    const ext = pxt.appTarget.compile.useUF2 ? ".uf2" : (pxt.appTarget.compile.useESP ? ".bin" : ".hex");
     const jsx = !userDownload && pxt.commands.renderBrowserDownloadInstructions?.(saveonly, redeploy);
     const body = userDownload ? lf("Click 'Download' to open the {0} app.", pxt.appTarget.appTheme.boardName) :
         !jsx && lf("Move the {0} file to the {1} drive to transfer the code into your {2}.",
@@ -457,8 +458,9 @@ export async function initAsync() {
         initAsync()
     }
 
-    // check webusb
+    // check webusb & webserial
     await pxt.usb.checkAvailableAsync()
+    await pxt.serial.checkAvailableAsync()
 
     // unplug any existing packetio
     await pxt.packetio.disconnectAsync()
@@ -473,16 +475,25 @@ export async function initAsync() {
     pxt.commands.showUploadInstructionsAsync = showUploadInstructionsAsync;
     pxt.packetio.mkPacketIOAsync = undefined;
 
-    // uf2/hf2 support
+    // uf2/hf2 or esp/webserial wrapper support
     if (pxt.appTarget?.compile?.useUF2) {
         log(`hf2 wrapper`)
         pxt.packetio.mkPacketIOWrapper = pxt.HF2.mkHF2PacketIOWrapper;
+    } else if (pxt.appTarget?.compile?.useESP && pxt.appTarget?.compile?.webSerial) {
+        log(`esp webserial wrapper`)
+        pxt.packetio.mkPacketIOWrapper = espflasher.mkESPPacketIOWrapper;
     }
 
-    // check if webUSB is available and usable
+    // check if webUSB or webSerial is available and usable
     const canUseWebUSBInCurrentShell = !pxt.BrowserUtils.isPxtElectron() || pxt.BrowserUtils.isPxtElectronWebUSBDeployEnabled();
+    pxt.serial.setEnabled(false);
     if ((pxt.appTarget?.compile?.isNative || pxt.appTarget?.compile?.hasHex) && canUseWebUSBInCurrentShell) {
-        if (pxt.shell.getControllerMode() !== pxt.shell.ControllerMode.App && pxt.usb.isAvailable() && pxt.appTarget?.compile?.webUSB) {
+        if (pxt.shell.getControllerMode() !== pxt.shell.ControllerMode.App && pxt.serial.isAvailable() && pxt.appTarget?.compile?.webSerial) {
+            log(`enabled webserial`);
+            pxt.usb.setEnabled(false);
+            pxt.serial.setEnabled(true);
+            pxt.packetio.mkPacketIOAsync = pxt.serial.mkWebSerialPacketIOAsync;
+        } else if (pxt.shell.getControllerMode() !== pxt.shell.ControllerMode.App && pxt.usb.isAvailable() && pxt.appTarget?.compile?.webUSB) {
             log(`enabled webusb`);
             pxt.usb.setEnabled(true);
             pxt.packetio.mkPacketIOAsync = pxt.usb.mkWebUSBHIDPacketIOAsync;
@@ -498,6 +509,7 @@ export async function initAsync() {
 
     const forceBrowserDownload = /force(Hex)?(Browser)?Download/i.test(window.location.href);
     const webUSBSupported = pxt.usb.isEnabled && pxt.appTarget?.compile?.webUSB;
+    const webSerialSupported = pxt.serial.isEnabled && pxt.appTarget?.compile?.webSerial;
     if (forceBrowserDownload || pxt.appTarget?.serial?.noDeploy) {
         log(`deploy: force browser download`);
         // commands are ready
@@ -511,6 +523,9 @@ export async function initAsync() {
         pxt.commands.deployCoreAsync = electron.deployCoreAsync;
         pxt.commands.electronDeployAsync = electron.driveDeployAsync;
         pxt.commands.electronFileDeployAsync = electron.deployFilesAsync;
+    } else if (webSerialSupported) {
+        log(`deploy: webserial`);
+        pxt.commands.deployCoreAsync = hidDeployCoreAsync;
     } else if (webUSBSupported) {
         log(`deploy: webusb`);
         pxt.commands.deployCoreAsync = hidDeployCoreAsync;
@@ -564,8 +579,11 @@ export async function maybeReconnectAsync(pairIfDeviceNotFound = false, skipIfCo
 
 export async function pairAsync(implicitlyCalled?: boolean): Promise<boolean> {
     pxt.tickEvent("cmds.pair")
+    const pairFn = pxt.serial.isEnabled && pxt.appTarget?.compile?.webSerial
+        ? pxt.serial.pairAsync
+        : pxt.usb.pairAsync;
     const res = await pxt.commands.webUsbPairDialogAsync(
-        pxt.usb.pairAsync,
+        pairFn,
         core.confirmAsync,
         implicitlyCalled
     );
@@ -591,6 +609,11 @@ export async function pairAsync(implicitlyCalled?: boolean): Promise<boolean> {
 }
 
 export async function showDisconnectAsync(): Promise<void> {
+    if (pxt.serial.isEnabled && pxt.appTarget?.compile?.webSerial) {
+        await disconnectAsync();
+        await pxt.serial.forgetDeviceAsync();
+        return;
+    }
     if (await pxt.usb.forgetDeviceAsync()) {
         await pxt.commands.showUsbDeviceForgottenDialog(core.confirmAsync);
     } else if (pxt.commands.renderDisconnectDialog) {

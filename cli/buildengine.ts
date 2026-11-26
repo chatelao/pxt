@@ -145,7 +145,7 @@ export const buildEngines: Map<BuildEngine> = {
         prepBuildDirAsync: noopAsync,
         buildPath: "built/dockerespidf",
         moduleConfig: "sdkconfig.defaults",
-        deployAsync: noopAsync,
+        deployAsync: espDeployCoreAsync,
         appPath: "main"
     },
 
@@ -209,11 +209,18 @@ function patchDockerCrossHexInfo(extInfo: pxtc.ExtensionInfo) {
     }
 }
 
-function patchDockerEspIdfHexInfo(extInfo: pxtc.ExtensionInfo) {
-    let hexPath = thisBuild.buildPath + "/build/pxtapp.b64"
-    return {
+function patchDockerEspIdfHexInfo(extInfo: pxtc.ExtensionInfo): pxtc.HexInfo {
+    const hexPath = thisBuild.buildPath + "/build/pxtapp.b64";
+    const bootloaderPath = thisBuild.buildPath + "/build/bootloader.b64";
+    const partitionTablePath = thisBuild.buildPath + "/build/partition-table.b64";
+    const res: pxtc.HexInfo = {
         hex: fs.readFileSync(hexPath, "utf8").split(/\r?\n/)
-    }
+    };
+    if (fs.existsSync(bootloaderPath))
+        res.bootloaderHex = fs.readFileSync(bootloaderPath, "utf8").split(/\r?\n/);
+    if (fs.existsSync(partitionTablePath))
+        res.partitionTableHex = fs.readFileSync(partitionTablePath, "utf8").split(/\r?\n/);
+    return res;
 }
 
 function patchCSharpDll(extInfo: pxtc.ExtensionInfo) {
@@ -627,6 +634,55 @@ function buildFinalCsAsync(res: ts.pxtc.CompileResult) {
 
 function getCSharpCommand() {
     return process.platform == "win32" ? "mcs.bat" : "mcs";
+}
+
+async function espDeployCoreAsync(res: ts.pxtc.CompileResult): Promise<void> {
+    const binB64 = res.outfiles[pxtc.BINARY_ESP];
+    if (!binB64) {
+        pxt.reportError("compile", `ESP binary missing from built files (${Object.keys(res.outfiles).join(", ")})`);
+        return;
+    }
+
+    const compile = pxt.appTarget.compile || ({} as pxtc.CompileTarget);
+    const chip = compile.espChip || "esp32";
+    const appOffset = compile.espFlashAppOffset ?? 0x10000;
+    const bootOffset = compile.espBootloaderOffset ?? (chip === "esp32c6" || chip === "esp32c3" || chip === "esp32s3" ? 0x0 : 0x1000);
+
+    if (!fs.existsSync("built"))
+        fs.mkdirSync("built");
+
+    const appPath = path.join("built", pxtc.BINARY_ESP);
+    await writeFileAsync(appPath, Buffer.from(binB64, "base64"));
+
+    const flashArgs = [
+        "-m", "esptool",
+        "--chip", chip,
+        "--before", "usb_reset",
+        "--after", "hard_reset",
+        "write_flash",
+        "-z"
+    ];
+
+    if (res.outfiles["bootloader.bin"]) {
+        const bootPath = path.join("built", "bootloader.bin");
+        await writeFileAsync(bootPath, Buffer.from(res.outfiles["bootloader.bin"], "base64"));
+        flashArgs.push("0x" + bootOffset.toString(16), bootPath);
+    }
+    if (res.outfiles["partition-table.bin"]) {
+        const ptPath = path.join("built", "partition-table.bin");
+        await writeFileAsync(ptPath, Buffer.from(res.outfiles["partition-table.bin"], "base64"));
+        flashArgs.push("0x8000", ptPath);
+    }
+
+    flashArgs.push("0x" + appOffset.toString(16), appPath);
+
+    const pythonCmd = process.platform === "win32" ? "python" : "python3";
+    pxt.log(`flashing ${chip} via ${pythonCmd} ${flashArgs.join(" ")}`);
+    await nodeutil.spawnAsync({
+        cmd: pythonCmd,
+        args: flashArgs,
+        cwd: "."
+    });
 }
 
 function msdDeployCoreAsync(res: ts.pxtc.CompileResult): Promise<void> {
