@@ -90,7 +90,18 @@ export class ESPPacketIOWrapper implements pxt.packetio.PacketIOWrapper {
                 writeLine: (data: string) => pxt.debug(`esptool: ${data}`),
                 write: (data: string) => pxt.debug(`esptool: ${data}`),
             },
-        });
+            resetConstructors: {
+                hardReset: (t: any) => ({
+                    reset: async () => {
+                        await t.setDTR(false);
+                        await t.setRTS(true);
+                        await new Promise(r => setTimeout(r, 100));
+                        await t.setRTS(false);
+                        await new Promise(r => setTimeout(r, 50));
+                    }
+                })
+            },
+        } as any);
 
         try {
             await espLoader.main();
@@ -109,7 +120,11 @@ export class ESPPacketIOWrapper implements pxt.packetio.PacketIOWrapper {
                     }
                 },
             });
-            await espLoader.after("hard_reset");
+            try {
+                await espLoader.after("hard_reset");
+            } catch (e) {
+                pxt.debug(`esptool hard_reset note: ${e}`);
+            }
         } finally {
             try {
                 await transport.disconnect();
