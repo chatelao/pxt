@@ -3117,8 +3117,8 @@ function renderDocs(builtPackaged: string, localDir: string) {
                         pathUnderDocs.slice(0, -3),
                         fileData
                     );
-                    // patch any /static/... url to /docs/static/...
-                    const patchedMd = (md || fileData).replace(/\"\/static\//g, `"/docs/static/`);
+                    // patch any /static/... url to ${localDir}docs/static/...
+                    const patchedMd = (md || fileData).replace(/(["'\s:(])\/static\//g, `$1${localDir}docs/static/`);
                     nodeutil.writeFileSync(outputFile, patchedMd, { encoding: "utf8" });
 
                     html = pxt.docs.renderMarkdown({

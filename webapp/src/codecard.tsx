@@ -88,7 +88,14 @@ export class CodeCardView extends data.Component<CodeCardProps, CodeCardState> {
             }
         }
 
-        const imageUrl = card.imageUrl || (card.youTubeId ? `https://img.youtube.com/vi/${card.youTubeId}/0.jpg` : undefined);
+        let imageUrl = card.imageUrl || (card.youTubeId ? `https://img.youtube.com/vi/${card.youTubeId}/0.jpg` : undefined);
+        if (imageUrl && pxt.webConfig?.isStatic && pxt.webConfig.relprefix) {
+            if (imageUrl.startsWith("/static/")) {
+                imageUrl = `${pxt.webConfig.relprefix}docs${imageUrl}`;
+            } else if (imageUrl.startsWith("/docs/static/") && !imageUrl.startsWith(pxt.webConfig.relprefix)) {
+                imageUrl = `${pxt.webConfig.relprefix}${imageUrl.slice(1)}`;
+            }
+        }
 
         // these header-derived properties must be taken from the virtual API system, not the props. Otherwise
         // they won't update dynamically when headers change.
