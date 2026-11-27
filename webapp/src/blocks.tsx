@@ -2190,7 +2190,9 @@ export class Editor extends toolboxeditor.ToolboxEditor {
 
     private filterBlocks(subns: string, blocks: toolbox.BlockDefinition[]) {
         if (!blocks) return [];
+        const isMultiCore = (pxt.appTarget.runtime?.numCores || 1) > 1;
         return blocks.filter((block => !(block.attributes.blockHidden)
+            && !(block.attributes.multiCore && !isMultiCore)
             && !(block.attributes.deprecated && !this.parent.isTutorial())
             && ((!subns && !block.attributes.subcategory && !block.attributes.advanced)
                 || (subns && ((block.attributes.advanced && subns == lf("more"))

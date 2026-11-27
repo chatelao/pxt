@@ -701,6 +701,23 @@ namespace pxsim {
         export function typeOf(obj: any) {
             return typeof obj;
         }
+
+        export function coreId(): number {
+            return runtime ? runtime.getCurrentCoreId() : 0;
+        }
+
+        export function coreCount(): number {
+            const pxtGlobal = (typeof globalThis !== "undefined" ? (globalThis as any).pxt : undefined);
+            return pxtGlobal?.appTarget?.runtime?.numCores || 1;
+        }
+
+        export function runOnStartOnCore(core: number, a: RefAction) {
+            thread.onStartOnCore(core, a);
+        }
+
+        export function runForeverOnCore(core: number, a: RefAction) {
+            thread.foreverOnCore(core, a);
+        }
     }
 
     // these can only be used from assembly - silence warnings
@@ -732,6 +749,58 @@ namespace pxsim {
             }
             typeCheck(a);
             loop()
+        }
+
+        function ensureCoreRunner(core: number) {
+            core = core | 0;
+            const runners = runtime.coreRunners;
+            if (!runners[core]) {
+                const state = { started: false, onStart: [] as RefAction[], forever: [] as RefAction[] };
+                runners[core] = state;
+                const rt = runtime;
+                U.nextTick(async () => {
+                    state.started = true;
+                    // Run all onStart handlers registered for this core sequentially
+                    while (state.onStart.length && rt.running) {
+                        const fn = state.onStart.shift();
+                        await rt.runFiberOnCoreAsync(core, fn);
+                    }
+                    // Then loop forever handlers on this core
+                    while (rt.running) {
+                        if (state.forever.length === 0) {
+                            await U.delay(20);
+                            continue;
+                        }
+                        for (let i = 0; i < state.forever.length && rt.running; i++) {
+                            await rt.runFiberOnCoreAsync(core, state.forever[i]);
+                        }
+                        await U.delay(20);
+                    }
+                });
+            }
+            return runners[core];
+        }
+
+        export function onStartOnCore(core: number, a: RefAction) {
+            typeCheck(a);
+            core = core | 0;
+            if (core <= 0) {
+                runInBackground(a);
+                return;
+            }
+            const runner = ensureCoreRunner(core);
+            runner.onStart.push(a);
+        }
+
+        export function foreverOnCore(core: number, a: RefAction) {
+            typeCheck(a);
+            core = core | 0;
+            if (core <= 0) {
+                forever(a);
+                return;
+            }
+            const runner = ensureCoreRunner(core);
+            runner.forever.push(a);
         }
 
         export function typeCheck(a: RefAction) {

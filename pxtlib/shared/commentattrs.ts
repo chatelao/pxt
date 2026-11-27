@@ -70,7 +70,8 @@ namespace ts.pxtc {
         "argsNullable",
         "compileHiddenArguments",
         "expandArgumentsInToolbox",
-        "gridLiteralUseProjectPalette"
+        "gridLiteralUseProjectPalette",
+        "multiCore"
     ];
 
     export function parseCommentString(cmt: string): CommentAttrs {

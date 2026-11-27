@@ -347,6 +347,7 @@ namespace pxsim {
         thrownValue?: any;
         hasThrownValue?: boolean;
         threadId?: number;
+        coreId?: number;
         // ... plus locals etc, added dynamically
     }
 
@@ -870,12 +871,27 @@ namespace pxsim {
             return 0xffffffff & ((U.perfNowUs() - this.startTimeUs) >> 0);
         }
 
+        coreRunners: { [core: number]: { started: boolean; onStart: RefAction[]; forever: RefAction[] } } = {};
+
+        getCurrentCoreId(): number {
+            for (let p = this.currFrame; p; p = p.parent) {
+                if (p.coreId !== undefined)
+                    return p.coreId;
+            }
+            return 0;
+        }
+
         runFiberAsync(a: RefAction, arg0?: any, arg1?: any, arg2?: any) {
+            return this.runFiberOnCoreAsync(0, a, arg0, arg1, arg2);
+        }
+
+        runFiberOnCoreAsync(coreId: number, a: RefAction, arg0?: any, arg1?: any, arg2?: any) {
             return new Promise<any>((resolve, reject) =>
                 U.nextTick(() => {
                     runtime = this;
-                    this.setupTop(resolve)
-                    pxtcore.runAction(a, [arg0, arg1, arg2])
+                    const top = this.setupTop(resolve);
+                    top.coreId = coreId;
+                    pxtcore.runAction(a, [arg0, arg1, arg2]);
                 }))
         }
 

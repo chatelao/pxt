@@ -56,6 +56,7 @@ export interface BlockDefinition {
         parentBlock?: BlockDefinition;
         toolboxParentArgument?: string;
         blockAliasFor?: string;
+        multiCore?: boolean;
     };
     retType?: string;
     blockXml?: string;

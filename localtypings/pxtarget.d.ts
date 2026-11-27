@@ -217,6 +217,7 @@ declare namespace pxt {
         tilesetFieldEditorIdentity?: string; // The qualified name of the API used with the field_tileset field editor. Currently, only for pxt-arcade
         screenSize?: Size;
         bannedCategories?: string[]; // a list of categories to exclude blocks from
+        numCores?: number; // number of CPU cores available on this target (default 1)
     }
 
     interface AppSerial {
@@ -985,6 +986,7 @@ declare namespace ts.pxtc {
         afterOnStart?: boolean; // indicates an event that should be compiled after on start when converting to typescripts
         handlerStatement?: boolean; // deprecated, use forceStatement instead
         forceStatement?: boolean; // indicates that the block for this API should be a statement, regardless of the return value or if it has a handler param
+        multiCore?: boolean; // only show block in toolbox when target has > 1 CPU core
 
         // On namepspace
         subcategories?: string[];
