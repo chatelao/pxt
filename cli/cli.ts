@@ -2857,7 +2857,7 @@ async function buildTargetCoreAsync(options: BuildTargetOptions = {}) {
         const config = JSON.parse(res[pxt.CONFIG_NAME]) as pxt.PackageConfig;
         if (!config.icon)
             // try known location
-            ['png', 'jpg'].map(ext => `/static/libs/${config.name}.${ext}`)
+            ['png', 'jpg', 'svg'].map(ext => `/static/libs/${config.name}.${ext}`)
                 .filter(ip => fs.existsSync("docs" + ip))
                 .forEach(ip => config.icon = ip);
 
