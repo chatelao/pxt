@@ -3543,7 +3543,9 @@ class Host
                 nodeutil.mkdirP(hexCacheDir);
                 const hexFile = path.join(hexCacheDir, extInfo.sha + ".hex");
                 nodeutil.writeFileSync(hexFile, res.hex.join(os.EOL));
-                pxt.log(`saved native image to offline hex cache: ${hexFile}`);
+                const jsonFile = path.join(hexCacheDir, extInfo.sha + ".json");
+                nodeutil.writeFileSync(jsonFile, JSON.stringify({ hex: res.hex }));
+                pxt.log(`saved native image to offline hex cache: ${hexFile} (+ .json)`);
             }
 
             if (extInfo.appVariant && extInfo.appVariant !== prevVariant) {

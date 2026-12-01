@@ -370,6 +370,27 @@ namespace pxt.hexloader {
             return Promise.resolve({ hex: ["SKIP"] })
 
         if (pxt.webConfig && pxt.webConfig.isStatic) {
+            const tryJsonFallback = () =>
+                Util.requestAsync({
+                    url: `${pxt.webConfig.cdnUrl}hexcache/${extInfo.sha}.json`
+                })
+                    .then((resp) => {
+                        const data = resp.json || (resp.text ? JSON.parse(resp.text) : null);
+                        if (data && Array.isArray(data.hex)) {
+                            return {
+                                enums: [],
+                                functions: [],
+                                hex: data.hex
+                            } as any;
+                        }
+                        pxt.log("Hex info not found in bundled hex cache (.json)");
+                        return undefined;
+                    })
+                    .catch(() => {
+                        pxt.log("Error fetching hex info from bundled hex cache");
+                        return undefined;
+                    });
+
             return Util.requestAsync({
                 url: `${pxt.webConfig.cdnUrl}hexcache/${extInfo.sha}.hex`
             })
@@ -382,13 +403,9 @@ namespace pxt.hexloader {
                         }
                         return Promise.resolve(result);
                     }
-                    pxt.log("Hex info not found in bundled hex cache");
-                    return Promise.resolve();
+                    return tryJsonFallback();
                 })
-                .catch((e) => {
-                    pxt.log("Error fetching hex info from bundled hex cache");
-                    return Promise.resolve();
-                });
+                .catch(() => tryJsonFallback());
         }
 
         if (!Cloud.localToken || !window || !pxt.BrowserUtils.isLocalHost()) {
