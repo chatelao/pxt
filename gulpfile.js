@@ -94,10 +94,8 @@ const onlinelearning = () => {
                     TypeScript build
 *********************************************************/
 
-const copyTypescriptServices = () => gulp.src([
-    "pxtcompiler/ext-typescript/lib/typescriptServices.d.ts",
-    "node_modules/typescript/lib/lib.*.d.ts"
-]).pipe(gulp.dest("built"));
+const copyTypescriptServices = () => gulp.src("pxtcompiler/ext-typescript/lib/typescriptServices.d.ts")
+    .pipe(gulp.dest("built"));
 
 const pxtlib = () => compileTsProject("pxtlib");
 const pxtcompiler = () => compileTsProject("pxtcompiler");
