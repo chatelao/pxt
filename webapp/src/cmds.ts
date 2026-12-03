@@ -590,7 +590,9 @@ export async function pairAsync(implicitlyCalled?: boolean): Promise<boolean> {
     pxt.tickEvent("cmds.pair")
     const pairFn = pxt.serial.isEnabled && pxt.appTarget?.compile?.webSerial
         ? pxt.serial.pairAsync
-        : pxt.usb.pairAsync;
+        : pxt.appTarget?.compile?.webDFU
+            ? dfuflasher.pairAsync
+            : pxt.usb.pairAsync;
     const res = await pxt.commands.webUsbPairDialogAsync(
         pairFn,
         core.confirmAsync,

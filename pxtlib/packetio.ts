@@ -142,7 +142,7 @@ namespace pxt.packetio {
         if (wrapper)
             return Promise.resolve(wrapper);
 
-        if (!mkPacketIOAsync) {
+        if (!mkPacketIOAsync || !mkPacketIOWrapper) {
             pxt.debug(`packetio: not defined, skipping`)
             return Promise.resolve(undefined);
         }
