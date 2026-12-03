@@ -190,6 +190,7 @@ export class ScriptSearch extends data.Component<ISettingsProps, ScriptSearchSta
             this.state.mode != ScriptSearchMode.Extensions) return [];
         const query = this.state.searchFor;
         const bundled = pxt.appTarget.bundledpkgs;
+        const variant = pxt.appTargetVariant;
         const boards = this.state.mode == ScriptSearchMode.Boards;
         const features = this.state.features;
         return Object.keys(bundled).filter(k => !/prj$/.test(k))
@@ -200,6 +201,7 @@ export class ScriptSearch extends data.Component<ISettingsProps, ScriptSearchSta
             .filter(pk => boards || !pkg.mainPkg.deps[pk.name] || pkg.mainPkg.deps[pk.name].cppOnly) // don't show package already referenced in extensions
             .filter(pk => !/---/.test(pk.name)) //filter any package with ---, these are part of common-packages such as core---linux or music---pwm
             .filter(pk => boards == !!pk.core) // show core in "boards" mode
+            .filter(pk => boards || !pxt.packageUtils.isBundledPackageDisabled(pk, variant, bundled))
             .filter(pk => !features || features.every(f => pk.features && pk.features.indexOf(f) > -1)); // ensure features are supported
 
     }

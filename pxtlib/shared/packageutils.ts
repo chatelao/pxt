@@ -13,6 +13,32 @@ namespace pxt.packageUtils {
         return !!config && !!config.disablesVariants && config.disablesVariants.indexOf(variant) >= 0;
     }
 
+    export function isBundledPackageDisabled(
+        config: PackageConfig,
+        variant: string,
+        bundled: Map<Map<string>>,
+        visited: Map<boolean> = {}
+    ): boolean {
+        if (!config || !variant) return false;
+        if (isVariantDisabled(config, variant)) return true;
+        if (config.name) {
+            if (visited[config.name]) return false;
+            visited[config.name] = true;
+        }
+        if (config.dependencies && bundled) {
+            for (const dep of Object.keys(config.dependencies)) {
+                const depBundled = bundled[dep];
+                if (depBundled && depBundled["pxt.json"]) {
+                    try {
+                        const depCfg = JSON.parse(depBundled["pxt.json"]) as PackageConfig;
+                        if (isBundledPackageDisabled(depCfg, variant, bundled, visited)) return true;
+                    } catch { }
+                }
+            }
+        }
+        return false;
+    }
+
     /** Removes obsolete native build settings from a parsed package config, warning for each field. */
     export function removeUnsupportedPackageConfigFields(
         config: PackageConfig,

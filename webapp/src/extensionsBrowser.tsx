@@ -710,6 +710,7 @@ export const ExtensionsBrowser = (props: ExtensionsProps) => {
 
     function fetchBundled(): Map<string, ExtensionMeta> {
         const bundled = pxt.appTarget.bundledpkgs;
+        const variant = pxt.appTargetVariant;
         const extensionsMap = new Map<string, ExtensionMeta>();
         Object.keys(bundled).filter(k => !/prj$/.test(k))
             .map(k => JSON.parse(bundled[k]["pxt.json"]) as pxt.PackageConfig)
@@ -718,6 +719,7 @@ export const ExtensionsBrowser = (props: ExtensionsProps) => {
             .filter(pk => !pk.searchOnly || searchFor?.length != 0)
             .filter(pk => pk.name != "core")
             .filter(pk => false == !!pk.core) // show core in "boards" mode
+            .filter(pk => !pxt.packageUtils.isBundledPackageDisabled(pk, variant, bundled))
             .sort((a, b) => {
                 // core first
                 if (a.core != b.core)
