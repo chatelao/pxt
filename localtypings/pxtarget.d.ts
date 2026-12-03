@@ -831,6 +831,10 @@ declare namespace ts.pxtc {
         useModulator?: boolean;
         webUSB?: boolean; // use WebUSB when supported
         webSerial?: boolean; // use Web Serial when supported (e.g. ESP32-C6)
+        webDFU?: boolean; // use WebUSB DFU 1.1 when supported (e.g. XIAO RA4M1)
+        dfuVendorId?: number;
+        dfuProductId?: number;
+        dfuBaseAddr?: number;
         espChip?: "esp32" | "esp32s2" | "esp32s3" | "esp32c3" | "esp32c6";
         espBootloaderOffset?: number; // 0x0 for esp32c3/esp32c6/esp32s3, 0x1000 for esp32/esp32s2
         espFlashAppOffset?: number; // default 0x10000

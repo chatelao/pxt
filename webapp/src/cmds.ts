@@ -5,6 +5,7 @@ import * as pkg from "./package";
 import * as hidbridge from "./hidbridge";
 import * as webusb from "./webusb";
 import * as espflasher from "./espflasher";
+import * as dfuflasher from "./dfuflasher";
 import * as data from "./data";
 import * as dialogs from "./dialogs";
 import Cloud = pxt.Cloud;
@@ -475,13 +476,16 @@ export async function initAsync() {
     pxt.commands.showUploadInstructionsAsync = showUploadInstructionsAsync;
     pxt.packetio.mkPacketIOAsync = undefined;
 
-    // uf2/hf2 or esp/webserial wrapper support
+    // uf2/hf2 or esp/webserial or webdfu wrapper support
     if (pxt.appTarget?.compile?.useUF2) {
         log(`hf2 wrapper`)
         pxt.packetio.mkPacketIOWrapper = pxt.HF2.mkHF2PacketIOWrapper;
     } else if (pxt.appTarget?.compile?.useESP && pxt.appTarget?.compile?.webSerial) {
         log(`esp webserial wrapper`)
         pxt.packetio.mkPacketIOWrapper = espflasher.mkESPPacketIOWrapper;
+    } else if (pxt.appTarget?.compile?.webDFU) {
+        log(`webdfu wrapper`)
+        pxt.packetio.mkPacketIOWrapper = dfuflasher.mkDFUPacketIOWrapper;
     }
 
     // check if webUSB or webSerial is available and usable
@@ -493,6 +497,10 @@ export async function initAsync() {
             pxt.usb.setEnabled(false);
             pxt.serial.setEnabled(true);
             pxt.packetio.mkPacketIOAsync = pxt.serial.mkWebSerialPacketIOAsync;
+        } else if (pxt.shell.getControllerMode() !== pxt.shell.ControllerMode.App && pxt.usb.isAvailable() && pxt.appTarget?.compile?.webDFU) {
+            log(`enabled webdfu`);
+            pxt.usb.setEnabled(false);
+            pxt.packetio.mkPacketIOAsync = dfuflasher.mkWebUSBDFUPacketIOAsync;
         } else if (pxt.shell.getControllerMode() !== pxt.shell.ControllerMode.App && pxt.usb.isAvailable() && pxt.appTarget?.compile?.webUSB) {
             log(`enabled webusb`);
             pxt.usb.setEnabled(true);
@@ -510,6 +518,7 @@ export async function initAsync() {
     const forceBrowserDownload = /force(Hex)?(Browser)?Download/i.test(window.location.href);
     const webUSBSupported = pxt.usb.isEnabled && pxt.appTarget?.compile?.webUSB;
     const webSerialSupported = pxt.serial.isEnabled && pxt.appTarget?.compile?.webSerial;
+    const webDFUSupported = !!(pxt.appTarget?.compile?.webDFU && pxt.usb.isAvailable());
     if (forceBrowserDownload || pxt.appTarget?.serial?.noDeploy) {
         log(`deploy: force browser download`);
         // commands are ready
@@ -523,8 +532,8 @@ export async function initAsync() {
         pxt.commands.deployCoreAsync = electron.deployCoreAsync;
         pxt.commands.electronDeployAsync = electron.driveDeployAsync;
         pxt.commands.electronFileDeployAsync = electron.deployFilesAsync;
-    } else if (webSerialSupported) {
-        log(`deploy: webserial`);
+    } else if (webSerialSupported || webDFUSupported) {
+        log(`deploy: ${webSerialSupported ? "webserial" : "webdfu"}`);
         pxt.commands.deployCoreAsync = hidDeployCoreAsync;
     } else if (webUSBSupported) {
         log(`deploy: webusb`);
