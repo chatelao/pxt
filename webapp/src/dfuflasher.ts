@@ -112,22 +112,12 @@ export class WebUSBDFUPacketIO implements pxt.packetio.PacketIO {
         this.onConnectionChanged();
         try {
             const compile = pxt.appTarget?.compile || ({} as pxtc.CompileTarget);
-            const filters: any[] = [];
-            if (compile.dfuVendorId) {
-                const f: any = { vendorId: compile.dfuVendorId };
-                if (compile.dfuProductId) f.productId = compile.dfuProductId;
-                filters.push(f);
-            } else {
-                filters.push({ classCode: DFU_INTERFACE_CLASS, subclassCode: DFU_INTERFACE_SUBCLASS });
-            }
-
             const existing: any[] = await nav.usb.getDevices();
-            let dev = existing.find((d: any) => !compile.dfuVendorId || d.vendorId === compile.dfuVendorId);
+            const dev = existing.find((d: any) => !compile.dfuVendorId || d.vendorId === compile.dfuVendorId);
             if (!dev) {
-                dev = await nav.usb.requestDevice({ filters });
-            }
-            if (!dev) {
-                throw new Error("No DFU device selected");
+                const err: any = new Error("No DFU device found");
+                err.type = "devicenotfound";
+                throw err;
             }
             this.dev = dev;
             if (!dev.opened) {
@@ -279,6 +269,24 @@ export class DFUPacketIOWrapper implements pxt.packetio.PacketIOWrapper {
         progressCallback?.(100);
         await dfuIO.disconnectAsync().catch(() => { });
     }
+}
+
+export async function pairAsync(): Promise<boolean> {
+    const nav = navigator as any;
+    if (!nav?.usb) {
+        return false;
+    }
+    const compile = pxt.appTarget?.compile || ({} as pxtc.CompileTarget);
+    const filters: any[] = [];
+    if (compile.dfuVendorId) {
+        const f: any = { vendorId: compile.dfuVendorId };
+        if (compile.dfuProductId) f.productId = compile.dfuProductId;
+        filters.push(f);
+    } else {
+        filters.push({ classCode: DFU_INTERFACE_CLASS, subclassCode: DFU_INTERFACE_SUBCLASS });
+    }
+    const dev = await nav.usb.requestDevice({ filters });
+    return !!dev;
 }
 
 export function mkWebUSBDFUPacketIOAsync(): Promise<pxt.packetio.PacketIO> {
