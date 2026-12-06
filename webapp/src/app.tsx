@@ -3136,6 +3136,19 @@ export class ProjectView
         }
 
         if (options.dependencies) {
+            const bundled = pxt.appTarget?.bundledpkgs;
+            const isCorePkg = (dep: string) => {
+                const cfgStr = bundled?.[dep]?.[pxt.CONFIG_NAME];
+                const parsed = cfgStr ? pxt.Util.jsonTryParse(cfgStr) as pxt.PackageConfig : undefined;
+                return !!parsed?.core;
+            };
+            if (Object.keys(options.dependencies).some(isCorePkg)) {
+                Object.keys(cfg.dependencies).forEach(dep => {
+                    if (isCorePkg(dep)) {
+                        delete cfg.dependencies[dep];
+                    }
+                });
+            }
             cfg.dependencies = pxt.tutorial.mergeTutorialDependencies(cfg.dependencies, options.dependencies);
         }
         if (options.extensionUnderTest) {
@@ -5255,6 +5268,14 @@ export class ProjectView
             }
 
             pxt.Util.jsonMergeFrom(dependencies, pxt.gallery.parsePackagesFromMarkdown(md));
+            const bundled = pxt.appTarget?.bundledpkgs;
+            if (Object.keys(dependencies).some(dep => {
+                const cfgStr = bundled?.[dep]?.[pxt.CONFIG_NAME];
+                const parsed = cfgStr ? pxt.Util.jsonTryParse(cfgStr) as pxt.PackageConfig : undefined;
+                return !!parsed?.core;
+            })) {
+                autoChooseBoard = false;
+            }
             features = pxt.gallery.parseFeaturesFromMarkdown(md);
             return md;
         }
