@@ -370,20 +370,20 @@ namespace pxt.hexloader {
             return Promise.resolve({ hex: ["SKIP"] })
 
         if (pxt.webConfig && pxt.webConfig.isStatic) {
-            const tryJsonFallback = () =>
+            const tryHexFallback = () =>
                 Util.requestAsync({
-                    url: `${pxt.webConfig.cdnUrl}hexcache/${extInfo.sha}.json`
+                    url: `${pxt.webConfig.cdnUrl}hexcache/${extInfo.sha}.hex`
                 })
                     .then((resp) => {
-                        const data = resp.json || (resp.text ? JSON.parse(resp.text) : null);
-                        if (data && Array.isArray(data.hex)) {
-                            return {
+                        if (resp.text) {
+                            const result: any = {
                                 enums: [],
                                 functions: [],
-                                hex: data.hex
-                            } as any;
+                                hex: resp.text.split(/\r?\n/)
+                            };
+                            return result;
                         }
-                        pxt.log("Hex info not found in bundled hex cache (.json)");
+                        pxt.log("Hex info not found in bundled hex cache (.hex)");
                         return undefined;
                     })
                     .catch(() => {
@@ -392,20 +392,25 @@ namespace pxt.hexloader {
                     });
 
             return Util.requestAsync({
-                url: `${pxt.webConfig.cdnUrl}hexcache/${extInfo.sha}.hex`
+                url: `${pxt.webConfig.cdnUrl}hexcache/${extInfo.sha}.json`
             })
                 .then((resp) => {
-                    if (resp.text) {
+                    const data = resp.json || (resp.text ? JSON.parse(resp.text) : null);
+                    if (data && Array.isArray(data.hex)) {
                         const result: any = {
                             enums: [],
                             functions: [],
-                            hex: resp.text.split(/\r?\n/)
-                        }
-                        return Promise.resolve(result);
+                            hex: data.hex
+                        };
+                        if (Array.isArray(data.bootloaderHex))
+                            result.bootloaderHex = data.bootloaderHex;
+                        if (Array.isArray(data.partitionTableHex))
+                            result.partitionTableHex = data.partitionTableHex;
+                        return result;
                     }
-                    return tryJsonFallback();
+                    return tryHexFallback();
                 })
-                .catch(() => tryJsonFallback());
+                .catch(() => tryHexFallback());
         }
 
         if (!Cloud.localToken || !window || !pxt.BrowserUtils.isLocalHost()) {
@@ -417,7 +422,8 @@ namespace pxt.hexloader {
                 if (!json || json.notInOfflineCache || !json.hex) {
                     return Promise.resolve(undefined);
                 }
-                json.hex = json.hex.split(/\r?\n/);
+                if (typeof json.hex === "string")
+                    json.hex = json.hex.split(/\r?\n/);
                 return json;
             })
             .catch((e) => {
@@ -499,7 +505,9 @@ namespace pxt.hexloader {
                     pxt.log('invalid cache entry, clearing entry');
                     cachedMeta = null;
                 }
-                if (cachedMeta && cachedMeta.hex) {
+                const espNeedsBootFiles = !!pxt.appTarget?.compile?.useESP
+                    && (!cachedMeta?.bootloaderHex?.length || !cachedMeta?.partitionTableHex?.length);
+                if (cachedMeta && cachedMeta.hex && !espNeedsBootFiles) {
                     pxt.debug("cache hit, size=" + res.length)
                     cachedMeta.hex = decompressHex(cachedMeta.hex)
                     return recordGetAsync(host, "hex-keys", key)

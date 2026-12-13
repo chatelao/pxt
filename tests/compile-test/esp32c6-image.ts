@@ -348,3 +348,72 @@ describe("webserial transport", () => {
         }
     });
 });
+
+describe("esp hexcache", () => {
+    it("preserves bootloaderHex and partitionTableHex in cache and invalidates stale ESP entries", async () => {
+        const bootB64 = Buffer.from([0xE9, 0x01, 0x02, 0x03]).toString("base64");
+        const partB64 = Buffer.from([0xAA, 0x50, 0x01, 0x02]).toString("base64");
+        const appB64 = Buffer.from([0xE9, 0x00, 0x00, 0x00]).toString("base64");
+
+        const serialized = pxt.hexloader.stringifyHexInfoForCache({
+            hex: [appB64],
+            bootloaderHex: [bootB64],
+            partitionTableHex: [partB64]
+        });
+        chai.assert.isDefined(serialized);
+        const parsed = JSON.parse(serialized);
+        chai.assert.deepEqual(parsed.bootloaderHex, [bootB64]);
+        chai.assert.deepEqual(parsed.partitionTableHex, [partB64]);
+
+        const store: pxt.Map<string> = {
+            "hex-esp-stale-sha": JSON.stringify({ hex: [appB64] })
+        };
+        const mockHost: pxt.Host = {
+            readFile: () => "",
+            writeFile: () => { },
+            downloadPackageAsync: async () => { },
+            getHexInfoAsync: async () => null,
+            cacheStoreAsync: async (id, val) => { store[id] = val; },
+            cacheGetAsync: async (id) => store[id] ?? null,
+        };
+
+        const savedTarget = pxt.appTarget;
+        const savedWebConfig = pxt.webConfig;
+        const savedRequestAsync = pxt.Util.requestAsync;
+        try {
+            const tmpTarget = pxt.U.clone(savedTarget);
+            tmpTarget.compile = {
+                ...(tmpTarget.compile || { isNative: true, hasHex: true, switches: {} }),
+                useESP: true
+            };
+            pxt.setAppTarget(tmpTarget);
+            pxt.webConfig = { ...(savedWebConfig || {}), isStatic: true, cdnUrl: "https://example.invalid/" } as any;
+            pxt.Util.requestAsync = async (opts: pxt.Util.HttpRequestOptions) => {
+                if (opts.url.endsWith("/hexcache/esp-stale-sha.json")) {
+                    return {
+                        statusCode: 200,
+                        headers: {},
+                        json: {
+                            hex: [appB64],
+                            bootloaderHex: [bootB64],
+                            partitionTableHex: [partB64]
+                        }
+                    } as any;
+                }
+                throw new Error("Unexpected URL: " + opts.url);
+            };
+
+            const extInfo = pxtc.emptyExtInfo({ buildEngine: "dockerespidf", gittag: "v1", serviceId: "espidfc6" });
+            extInfo.sha = "esp-stale-sha";
+
+            const res = await pxt.hexloader.getHexInfoAsync(mockHost, extInfo);
+            chai.assert.isNotNull(res);
+            chai.assert.deepEqual(res.bootloaderHex, [bootB64]);
+            chai.assert.deepEqual(res.partitionTableHex, [partB64]);
+        } finally {
+            pxt.Util.requestAsync = savedRequestAsync;
+            pxt.webConfig = savedWebConfig;
+            pxt.setAppTarget(savedTarget);
+        }
+    });
+});

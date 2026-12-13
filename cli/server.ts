@@ -263,9 +263,32 @@ function isAuthorizedLocalRequest(req: http.IncomingMessage): boolean {
         && req.headers["authorization"] == serveOptions.localToken;
 }
 
-function getCachedHexAsync(sha: string): Promise<any> {
+async function getCachedHexAsync(sha: string): Promise<any> {
     if (!sha) {
         return Promise.resolve();
+    }
+
+    let jsonFile = path.resolve(localHexCacheDir, sha + ".json");
+    if (await existsAsync(jsonFile)) {
+        try {
+            const fileContent = await readFileAsync(jsonFile);
+            const data = JSON.parse(fileContent.toString("utf8"));
+            if (data && Array.isArray(data.hex)) {
+                console.log(`serving HEX metadata from offline cache: ${jsonFile}`);
+                const res: any = {
+                    enums: [],
+                    functions: [],
+                    hex: data.hex
+                };
+                if (Array.isArray(data.bootloaderHex))
+                    res.bootloaderHex = data.bootloaderHex;
+                if (Array.isArray(data.partitionTableHex))
+                    res.partitionTableHex = data.partitionTableHex;
+                return res;
+            }
+        } catch (e) {
+            console.log(`failed to parse offline HEX json: ${jsonFile}`);
+        }
     }
 
     let hexFile = path.resolve(localHexCacheDir, sha + ".hex");

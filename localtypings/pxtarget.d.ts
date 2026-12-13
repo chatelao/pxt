@@ -837,6 +837,7 @@ declare namespace ts.pxtc {
         dfuBaseAddr?: number;
         espChip?: "esp32" | "esp32s2" | "esp32s3" | "esp32c3" | "esp32c6";
         espBootloaderOffset?: number; // 0x0 for esp32c3/esp32c6/esp32s3, 0x1000 for esp32/esp32s2
+        espPartitionTableOffset?: number; // default 0x8000
         espFlashAppOffset?: number; // default 0x10000
         disableHIDBridge?: boolean; // disable hid bridge
         hexMimeType?: string;

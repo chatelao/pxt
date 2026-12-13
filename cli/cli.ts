@@ -2781,12 +2781,23 @@ async function buildTargetCoreAsync(options: BuildTargetOptions = {}) {
                 let sha = extinfo.sha;
                 let hex: string[] = extinfo.hexinfo.hex;
                 let hexFile = path.join(hexCachePath, sha + ".hex");
+                let jsonFile = path.join(hexCachePath, sha + ".json");
 
                 if (fs.existsSync(hexFile)) {
                     pxt.debug(`native image already in offline cache for project ${dirname}: ${hexFile}`);
                 } else {
                     nodeutil.writeFileSync(hexFile, hex.join(os.EOL));
                     pxt.debug(`created native image in offline cache for project ${dirname}: ${hexFile}`);
+                }
+
+                if ((extinfo.hexinfo.bootloaderHex?.length || extinfo.hexinfo.partitionTableHex?.length) && !fs.existsSync(jsonFile)) {
+                    const jsonPayload: pxtc.HexInfo = { hex };
+                    if (extinfo.hexinfo.bootloaderHex?.length)
+                        jsonPayload.bootloaderHex = extinfo.hexinfo.bootloaderHex;
+                    if (extinfo.hexinfo.partitionTableHex?.length)
+                        jsonPayload.partitionTableHex = extinfo.hexinfo.partitionTableHex;
+                    nodeutil.writeFileSync(jsonFile, JSON.stringify(jsonPayload));
+                    pxt.debug(`created native image metadata in offline cache for project ${dirname}: ${jsonFile}`);
                 }
             }
 
@@ -2829,12 +2840,23 @@ async function buildTargetCoreAsync(options: BuildTargetOptions = {}) {
                             let sha = extinfo.sha;
                             let hex: string[] = extinfo.hexinfo.hex;
                             let hexFile = path.join(hexCachePath, sha + ".hex");
+                            let jsonFile = path.join(hexCachePath, sha + ".json");
 
                             if (fs.existsSync(hexFile)) {
                                 pxt.debug(`native image already in offline cache for project ${dirname}: ${hexFile}`);
                             } else {
                                 nodeutil.writeFileSync(hexFile, hex.join(os.EOL));
                                 pxt.log(`created native image in offline cache for project ${dirname}: ${hexFile}`);
+                            }
+
+                            if ((extinfo.hexinfo.bootloaderHex?.length || extinfo.hexinfo.partitionTableHex?.length) && !fs.existsSync(jsonFile)) {
+                                const jsonPayload: pxtc.HexInfo = { hex };
+                                if (extinfo.hexinfo.bootloaderHex?.length)
+                                    jsonPayload.bootloaderHex = extinfo.hexinfo.bootloaderHex;
+                                if (extinfo.hexinfo.partitionTableHex?.length)
+                                    jsonPayload.partitionTableHex = extinfo.hexinfo.partitionTableHex;
+                                nodeutil.writeFileSync(jsonFile, JSON.stringify(jsonPayload));
+                                pxt.log(`created native image metadata in offline cache for project ${dirname}: ${jsonFile}`);
                             }
                         }
                     }
@@ -3513,6 +3535,21 @@ class Host
         }
 
         if (!forceBuild) {
+            const cachedJsonPath = path.resolve(nodeutil.targetDir, "built", "hexcache", extInfo.sha + ".json");
+            pxt.debug("trying " + cachedJsonPath)
+            try {
+                const data = JSON.parse(fs.readFileSync(cachedJsonPath, "utf8"));
+                if (data && Array.isArray(data.hex)) {
+                    pxt.debug(`Using hexcache (.json): ${extInfo.sha}`)
+                    const cachedRes: pxtc.HexInfo = { hex: data.hex };
+                    if (Array.isArray(data.bootloaderHex))
+                        cachedRes.bootloaderHex = data.bootloaderHex;
+                    if (Array.isArray(data.partitionTableHex))
+                        cachedRes.partitionTableHex = data.partitionTableHex;
+                    return Promise.resolve(cachedRes);
+                }
+            } catch (e) { }
+
             const cachedPath = path.resolve(nodeutil.targetDir, "built", "hexcache", extInfo.sha + ".hex");
             pxt.debug("trying " + cachedPath)
             try {
@@ -3544,7 +3581,12 @@ class Host
                 const hexFile = path.join(hexCacheDir, extInfo.sha + ".hex");
                 nodeutil.writeFileSync(hexFile, res.hex.join(os.EOL));
                 const jsonFile = path.join(hexCacheDir, extInfo.sha + ".json");
-                nodeutil.writeFileSync(jsonFile, JSON.stringify({ hex: res.hex }));
+                const jsonPayload: pxtc.HexInfo = { hex: res.hex };
+                if (res.bootloaderHex?.length)
+                    jsonPayload.bootloaderHex = res.bootloaderHex;
+                if (res.partitionTableHex?.length)
+                    jsonPayload.partitionTableHex = res.partitionTableHex;
+                nodeutil.writeFileSync(jsonFile, JSON.stringify(jsonPayload));
                 pxt.log(`saved native image to offline hex cache: ${hexFile} (+ .json)`);
             }
 

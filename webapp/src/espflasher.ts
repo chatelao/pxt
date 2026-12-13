@@ -57,6 +57,7 @@ export class ESPPacketIOWrapper implements pxt.packetio.PacketIOWrapper {
         const chip = compile.espChip || "esp32c6";
         const appOffset = compile.espFlashAppOffset ?? 0x10000;
         const bootOffset = compile.espBootloaderOffset ?? (chip === "esp32c6" || chip === "esp32c3" || chip === "esp32s3" ? 0x0 : 0x1000);
+        const partOffset = compile.espPartitionTableOffset ?? 0x8000;
 
         const fileArray: { data: Uint8Array; address: number }[] = [];
         if (resp.outfiles["bootloader.bin"]) {
@@ -64,12 +65,16 @@ export class ESPPacketIOWrapper implements pxt.packetio.PacketIOWrapper {
                 data: b64ToUint8Array(resp.outfiles["bootloader.bin"]),
                 address: bootOffset,
             });
+        } else {
+            pxt.log(`espflasher: warning - bootloader.bin missing from compile output (flashing app only at 0x${appOffset.toString(16)})`);
         }
         if (resp.outfiles["partition-table.bin"]) {
             fileArray.push({
                 data: b64ToUint8Array(resp.outfiles["partition-table.bin"]),
-                address: 0x8000,
+                address: partOffset,
             });
+        } else {
+            pxt.log(`espflasher: warning - partition-table.bin missing from compile output (flashing app only at 0x${appOffset.toString(16)})`);
         }
         fileArray.push({
             data: b64ToUint8Array(binB64),
