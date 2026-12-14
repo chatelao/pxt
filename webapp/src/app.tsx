@@ -3247,7 +3247,9 @@ export class ProjectView
             .then(r => {
                 const { filename, md, features, autoChooseBoard: autoChooseBoardMeta } = (r || {});
                 const autoChooseBoard = !prj && autoChooseBoardMeta;
-                const example = !!md && pxt.gallery.parseExampleMarkdown(filename, md);
+                const titleMatch = !name && md && /^#\s+(.+)$/m.exec(md);
+                const resolvedName = name || (titleMatch ? titleMatch[1].trim() : filename);
+                const example = !!md && pxt.gallery.parseExampleMarkdown(resolvedName, md);
                 if (!example)
                     throw new Error(lf("Example not found or invalid format"))
                 const opts: pxt.editor.ProjectCreationOptions = example;
@@ -6226,9 +6228,25 @@ let myexports: any = {
 export let ksVersion: string;
 
 function parseHash(): { cmd: string; arg: string } {
-    let hashM = /^#(\w+)(:([:\.\/\-\+\=\w]+))?/.exec(window.location.hash)
+    let hashM = /^#(\w+)(:([:\.\/\-\+\=\,\w]+))?/.exec(window.location.hash)
     if (hashM) {
         return { cmd: hashM[1], arg: hashM[3] || '' };
+    }
+    if (window.location.search) {
+        const params = new URLSearchParams(window.location.search);
+        const editorParam = params.get("editor");
+        const editorPrefix = editorParam ? `${editorParam}:` : "";
+        const extParam = params.get("ext") || params.get("modules");
+        const extSuffix = extParam ? `+${extParam}` : "";
+        for (const key of ["board", "template", "tutorial", "example", "recipe"]) {
+            const val = params.get(key);
+            if (val) {
+                const arg = (key === "board" || key === "template")
+                    ? `${editorPrefix}${val}${extSuffix}`
+                    : `${editorPrefix}${val}`;
+                return { cmd: key, arg };
+            }
+        }
     }
     return { cmd: '', arg: '' };
 }
@@ -6239,6 +6257,27 @@ function handleHash(newHash: { cmd: string; arg: string }, loading: boolean): bo
     if (!editor) return false;
 
     if (isProjectRelatedHash(newHash)) editor.setState({ home: false });
+
+    const parseEditorPrefix = (raw: string): { path: string; editorProjectName: string } => {
+        let path = raw;
+        let editorProjectName: string = undefined;
+        if (/^([jt]s|py|blocks?):/i.test(path)) {
+            if (/^py:/i.test(path))
+                editorProjectName = pxt.PYTHON_PROJECT_NAME;
+            else if (/^[jt]s:/i.test(path))
+                editorProjectName = pxt.JAVASCRIPT_PROJECT_NAME;
+            else
+                editorProjectName = pxt.BLOCKS_PROJECT_NAME;
+            path = path.substr(path.indexOf(':') + 1);
+        }
+        return { path, editorProjectName };
+    };
+
+    const normalizeLocalDocPath = (p: string): string => {
+        if (/^(boards|projects)\//i.test(p))
+            return "/" + p;
+        return p;
+    };
 
     switch (newHash.cmd) {
         case "doc":
@@ -6293,6 +6332,52 @@ function handleHash(newHash: { cmd: string; arg: string }, loading: boolean): bo
             pxt.BrowserUtils.changeHash("");
             return true;
         }
+        // shortcut to a board or template. eg: #board:xmas-tree-pro or #board:seeed-xiao-esp32c6+neopixel
+        case "board":
+        case "template": {
+            pxt.tickEvent("hash." + newHash.cmd);
+            hash = newHash;
+            const parsed = parseEditorPrefix(newHash.arg);
+            let rawPath = parsed.path;
+            let extraMods: string[] = [];
+            const plusIdx = rawPath.indexOf("+");
+            if (plusIdx !== -1) {
+                extraMods = rawPath.slice(plusIdx + 1).split(",").map(s => s.trim()).filter(Boolean);
+                rawPath = rawPath.slice(0, plusIdx);
+            }
+            if (newHash.cmd === "board") {
+                if (/^\/?boards\//i.test(rawPath))
+                    rawPath = normalizeLocalDocPath(rawPath);
+                else if (rawPath && !rawPath.startsWith("/"))
+                    rawPath = `/boards/${rawPath}`;
+            } else {
+                rawPath = normalizeLocalDocPath(rawPath);
+            }
+            const preferredEditor = parsed.editorProjectName || pxt.BLOCKS_PROJECT_NAME;
+            const basePrj = preferredEditor === pxt.PYTHON_PROJECT_NAME
+                ? (pxt.appTarget.pyprj || pxt.appTarget.blocksprj)
+                : preferredEditor === pxt.JAVASCRIPT_PROJECT_NAME
+                    ? (pxt.appTarget.tsprj || pxt.appTarget.blocksprj)
+                    : pxt.appTarget.blocksprj;
+            const prj = pxt.Util.clone(basePrj);
+            prj.config.dependencies = {};
+            for (const mod of extraMods) {
+                prj.config.dependencies[mod] = "*";
+            }
+            editor.startActivity({
+                activity: "example",
+                path: rawPath,
+                editor: preferredEditor,
+                focus: false,
+                importOptions: {
+                    path: rawPath,
+                    loadBlocks: preferredEditor === pxt.BLOCKS_PROJECT_NAME,
+                    prj
+                }
+            });
+            pxt.BrowserUtils.changeHash("editor");
+            return true;
+        }
         // shortcut to a tutorial. eg: #tutorial:tutorials/getting-started
         // or #tutorial:py:tutorials/getting-started
         case "tutorial":
@@ -6300,22 +6385,20 @@ function handleHash(newHash: { cmd: string; arg: string }, loading: boolean): bo
         case "recipe": {
             pxt.tickEvent("hash." + newHash.cmd)
             hash = newHash;
-            let tutorialPath = newHash.arg;
-            let editorProjectName: string = undefined;
-            if (/^([jt]s|py|blocks?):/i.test(tutorialPath)) {
-                if (/^py:/i.test(tutorialPath))
-                    editorProjectName = pxt.PYTHON_PROJECT_NAME;
-                else if (/^[jt]s:/i.test(tutorialPath))
-                    editorProjectName = pxt.JAVASCRIPT_PROJECT_NAME;
-                else
-                    editorProjectName = pxt.BLOCKS_PROJECT_NAME;
-                tutorialPath = tutorialPath.substr(tutorialPath.indexOf(':') + 1)
-            }
+            const parsed = parseEditorPrefix(newHash.arg);
+            const tutorialPath = normalizeLocalDocPath(parsed.path);
+            const editorProjectName = parsed.editorProjectName;
+            const isExample = newHash.cmd === "example";
+            const preferredExampleEditor = editorProjectName || pxt.BLOCKS_PROJECT_NAME;
             editor.startActivity({
                 activity: newHash.cmd,
                 path: tutorialPath,
                 editor: editorProjectName,
-                focus: false
+                focus: false,
+                importOptions: isExample ? {
+                    path: tutorialPath,
+                    loadBlocks: preferredExampleEditor === pxt.BLOCKS_PROJECT_NAME
+                } : undefined
             });
             pxt.BrowserUtils.changeHash("editor");
             return true;
@@ -6421,6 +6504,8 @@ function isProjectRelatedHash(hash: { cmd: string; arg: string }): boolean {
         case "tutorial":
         case "example":
         case "recipe":
+        case "board":
+        case "template":
         case "projects":
         case "sandbox":
         case "pub":

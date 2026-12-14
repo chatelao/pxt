@@ -1724,7 +1724,7 @@ export class ProjectsDetail extends data.Component<ProjectsDetailProps, Projects
     }
 
     private isEditorShareableCardType(cardType: pxt.CodeCardType): boolean {
-        return cardType === "tutorial" || cardType === "example" || cardType === "codeExample" || cardType === "sharedExample";
+        return cardType === "tutorial" || cardType === "example" || cardType === "codeExample" || cardType === "sharedExample" || cardType === "template";
     }
 
     private isSameShareActionGroup(first?: pxt.CodeCardAction, second?: pxt.CodeCardAction): boolean {
@@ -1763,6 +1763,7 @@ export class ProjectsDetail extends data.Component<ProjectsDetailProps, Projects
         switch (type) {
             case "tutorial":
             case "example":
+            case "template":
                 if (action && action.editor) return action.editor;
                 return "blocks";
             case "codeExample":
@@ -1932,7 +1933,10 @@ export class ProjectsDetail extends data.Component<ProjectsDetailProps, Projects
 
         const relPrefix = (pxt.webConfig?.relprefix || "").replace(/-+$/, "");
         const liveBaseUrl = (pxt.appTarget?.appTheme?.embedUrl || pxt.appTarget?.appTheme?.homeUrl || "").replace(/\/+$/, "");
-        const defaultBaseUrl = `${window.location.origin}${relPrefix}`;
+        const pathname = window.location.pathname.endsWith("/")
+            ? window.location.pathname
+            : `${window.location.pathname}/`;
+        const defaultBaseUrl = `${window.location.origin}${pathname}`;
         const baseUrl = pxt.BrowserUtils.isPxtElectron() && liveBaseUrl
             ? `${liveBaseUrl}${relPrefix}`
             : defaultBaseUrl;
@@ -1949,6 +1953,14 @@ export class ProjectsDetail extends data.Component<ProjectsDetailProps, Projects
                 let tutorialPath = (cardUrl || "").trim();
                 if (!tutorialPath) return undefined;
                 return `${baseUrl}#tutorial:${editorPrefix}${tutorialPath}`;
+            }
+            case "template": {
+                const templatePath = (cardUrl || "").trim();
+                if (!templatePath) return undefined;
+                const boardMatch = /^\/?boards\/([^\/]+)$/i.exec(templatePath);
+                if (boardMatch)
+                    return `${baseUrl}#board:${editorPrefix}${boardMatch[1]}`;
+                return `${baseUrl}#template:${editorPrefix}${templatePath}`;
             }
             case "example":
             case "codeExample": {
