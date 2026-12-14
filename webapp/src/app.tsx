@@ -6354,11 +6354,9 @@ function handleHash(newHash: { cmd: string; arg: string }, loading: boolean): bo
                 rawPath = normalizeLocalDocPath(rawPath);
             }
             const preferredEditor = parsed.editorProjectName || pxt.BLOCKS_PROJECT_NAME;
-            const basePrj = preferredEditor === pxt.PYTHON_PROJECT_NAME
-                ? (pxt.appTarget.pyprj || pxt.appTarget.blocksprj)
-                : preferredEditor === pxt.JAVASCRIPT_PROJECT_NAME
-                    ? (pxt.appTarget.tsprj || pxt.appTarget.blocksprj)
-                    : pxt.appTarget.blocksprj;
+            const basePrj = preferredEditor === pxt.JAVASCRIPT_PROJECT_NAME
+                ? (pxt.appTarget.tsprj || pxt.appTarget.blocksprj)
+                : pxt.appTarget.blocksprj;
             const prj = pxt.Util.clone(basePrj);
             prj.config.dependencies = {};
             for (const mod of extraMods) {
@@ -6370,6 +6368,7 @@ function handleHash(newHash: { cmd: string; arg: string }, loading: boolean): bo
                 editor: preferredEditor,
                 focus: false,
                 importOptions: {
+                    name: undefined,
                     path: rawPath,
                     loadBlocks: preferredEditor === pxt.BLOCKS_PROJECT_NAME,
                     prj
@@ -6396,6 +6395,7 @@ function handleHash(newHash: { cmd: string; arg: string }, loading: boolean): bo
                 editor: editorProjectName,
                 focus: false,
                 importOptions: isExample ? {
+                    name: undefined,
                     path: tutorialPath,
                     loadBlocks: preferredExampleEditor === pxt.BLOCKS_PROJECT_NAME
                 } : undefined
