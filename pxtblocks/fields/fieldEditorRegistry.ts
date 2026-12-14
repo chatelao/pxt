@@ -33,6 +33,7 @@ import { FieldColorWheel } from "./field_colorwheel";
 import { FieldScopedValueSelector } from "./field_scopedvalueselector";
 import { FieldPianoRoll } from "./field_piano_roll";
 import { FieldCoreSelector } from "./field_coreselector";
+import { FieldChristmasTree } from "./field_christmastree";
 
 interface FieldEditorOptions {
     field: FieldCustomConstructor;
@@ -71,6 +72,7 @@ export function initFieldEditors() {
     registerFieldEditor('autocomplete', FieldAutoComplete);
     registerFieldEditor('scopedvalueselector', FieldScopedValueSelector);
     registerFieldEditor('coreselector', FieldCoreSelector);
+    registerFieldEditor('christmastree', FieldChristmasTree);
     if (pxt.appTarget.appTheme?.songEditor) {
         registerFieldEditor('musiceditor', FieldMusicEditor);
         registerFieldEditor('pianoroll', FieldPianoRoll);
