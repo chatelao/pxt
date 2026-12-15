@@ -1249,6 +1249,27 @@ function compileArgument(e: Environment, b: Blockly.Block, p: pxt.blocks.BlockPa
         const constant = pxt.blocks.getEnumConstant(apis, enumName, f);
         if (constant) return pxt.blocks.mkText(constant.qName);
 
+        if (b.type === "colorNumberPicker" && typeof f === "string" && /^0x[0-9a-f]+$/i.test(f)) {
+            const WELL_KNOWN_COLORS: pxt.Map<string> = {
+                "0xff0000": "Colors.Red",
+                "0xff7f00": "Colors.Orange",
+                "0xffff00": "Colors.Yellow",
+                "0x00ff00": "Colors.Green",
+                "0x0000ff": "Colors.Blue",
+                "0x4b0082": "Colors.Indigo",
+                "0x8a2be2": "Colors.Violet",
+                "0xa033e5": "Colors.Purple",
+                "0xff007f": "Colors.Pink",
+                "0xffffff": "Colors.White",
+                "0x000000": "Colors.Black"
+            };
+            const norm = "0x" + parseInt(f, 16).toString(16).padStart(6, "0");
+            const colorConst = WELL_KNOWN_COLORS[norm];
+            if (colorConst && apis.byQName[colorConst]) {
+                return pxt.blocks.mkText(colorConst);
+            }
+        }
+
         let text = pxt.blocks.mkText(f)
         text.canIndentInside = typeof f == "string" && f.indexOf('\n') >= 0;
         return text;

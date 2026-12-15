@@ -1054,6 +1054,23 @@ ${output}</xml>`;
                 if (shadowType == "math_whole_number" && actualValue % 1 === 0 && actualValue > 0)
                     (value as ExpressionNode).type = "math_whole_number";
             }
+            if (shadowType == "colorNumberPicker" && value.kind == "expr" && (value as ExpressionNode).type == "colorscolors") {
+                const colorName = value.fields?.[0]?.value as string;
+                const WELL_KNOWN_PICKER_HEX: pxt.Map<string> = {
+                    "Colors.Red": "0xff0000",
+                    "Colors.Yellow": "0xffff00",
+                    "Colors.Green": "0x00ff00",
+                    "Colors.Blue": "0x0000ff",
+                    "Colors.White": "0xffffff",
+                    "Colors.Black": "0x000000"
+                };
+                const hexVal = colorName && WELL_KNOWN_PICKER_HEX[colorName];
+                if (hexVal) {
+                    (value as ExpressionNode).type = "colorNumberPicker";
+                    value.fields[0].name = "value";
+                    value.fields[0].value = hexVal;
+                }
+            }
 
             return mkValue(name, value, shadowType, shadowMutation);
         }
